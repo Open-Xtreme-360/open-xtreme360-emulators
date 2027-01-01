@@ -7,7 +7,7 @@ VERSION=$(sed -n 's/^project(xtreme360-emulators VERSION \([0-9.]*\) .*/\1/p' CM
 DEV="${DEV:-OFF}" tools/build.sh
 rm -rf dist
 mkdir dist
-cp build-xbox/{nes,snes,megadrive,ps1,gameboy,gba}.xex dist/
+cp build-xbox/{nes,snes,megadrive,ps1,gameboy,gba}.xex assets/{cover,background}.png dist/
 {
 	cat THIRD_PARTY_NOTICES.md
 	for license in "Xtreme360 Emulators:LICENSE" "FCEUmm:third_party/libretro-fceumm/Copying" "Gambatte:third_party/gambatte-libretro/COPYING" \
