@@ -37,4 +37,4 @@ To add a system, add its [libretro](https://docs.libretro.com) core to `CMakeLis
 
 Only open source cores. The player is MIT; each program is under its core's license ([details](THIRD_PARTY_NOTICES.md)).
 
-Not affiliated with Microsoft; Xbox is its trademark. / Sem vínculo com a Microsoft; Xbox é marca dela.
+Not affiliated with Microsoft; Xbox is its trademark. / Sem vínculo com a Microsoft; Xbox é marca dela. [Terms and privacy](https://open-xtreme-360.github.io/open-xtreme360/legal/) / [Termos e privacidade](https://open-xtreme-360.github.io/open-xtreme360/legal/)
