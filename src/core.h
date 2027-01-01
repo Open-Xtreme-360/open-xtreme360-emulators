@@ -47,6 +47,8 @@ public:
 	float aspect() const;
 	std::vector<uint8_t> state() const; // empty if it can't
 	bool restore(const std::vector<uint8_t> &state);
+	unsigned discs() const; // the game's, when it says how many it has
+	bool next_disc();
 	// The memory a cartridge's battery keeps: RETRO_MEMORY_SAVE_RAM or RETRO_MEMORY_RTC.
 	struct Memory {
 		uint8_t *bytes;

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <set>
 
@@ -14,6 +15,7 @@
 #include "sound.h"
 
 using namespace player;
+namespace fs = std::filesystem;
 
 static int failures;
 #define CHECK(what) ((what) ? void() : (void)(printf("%s:%d: %s\n", __FILE__, __LINE__, #what), failures++))
@@ -68,10 +70,14 @@ static void test_sound()
 
 class Kept : public Output {
 public:
+	const void *middle = nullptr;
+	unsigned center = 0;
 	void picture(const void *rows, unsigned width, unsigned height, size_t pitch) override
 	{
 		pictures++;
 		size = { width, height };
+		middle = static_cast<const char *>(rows) + height / 2 * pitch;
+		center = width / 2;
 		colors.clear();
 		for (unsigned y = 0; y < height; y++)
 			for (unsigned x = 0; x < width; x++)
@@ -190,7 +196,6 @@ static std::vector<uint8_t> make_game(Kind kind)
 
 static void test_core(const std::string &folder, const char *program)
 {
-	namespace fs = std::filesystem;
 	fs::remove_all(folder);
 	fs::create_directories(folder);
 	retro_system_info about = {};
@@ -272,6 +277,112 @@ static void test_core(const std::string &folder, const char *program)
 		CHECK(entry.path().extension() != ".sr_");
 }
 
+// A program for it that only paints its screen: no memory card, which the core keeps itself.
+static void test_playstation(const std::string &folder)
+{
+	fs::create_directories(folder);
+	std::vector<uint8_t> file(0x1000);
+	const auto write = [&](size_t at, uint32_t word) {
+		for (size_t i = 0; i < 4; i++)
+			file[at + i] = static_cast<uint8_t>(word >> i * 8);
+	};
+	memcpy(file.data(), "PS-X EXE", 8);
+	write(0x10, 0x80010000); // where it starts, where it goes and its size
+	write(0x18, 0x80010000);
+	write(0x1C, 0x800);
+	write(0x30, 0x801FFF00);
+	size_t at = 0x800;
+	const auto next = [&](uint32_t word) { write(at, word), at += 4; };
+	const auto send = [&](uint32_t port, uint32_t word) {
+		next(0x3C090000 | word >> 16); // lui t1
+		next(0x35290000 | (word & 0xFFFF)); // ori t1
+		next(0xAD090000 | port); // sw t1, port(t0)
+	};
+	next(0x3C081F80); // lui t0
+	for (const uint32_t word : { 0x08000001u, 0x05000000u, 0x06C60260u, 0x07040010u, 0x03000000u })
+		send(0x1814, word); // 320 x 240, shown
+	for (const uint32_t word : { 0x020000FFu, 0x00000000u, 0x00F00140u })
+		send(0x1810, word); // all of it red
+	next(0x1000FFFF); // and there it stays
+	next(0);
+	// A CD with it: a volume, its folders, its root folder, and the two files the console looks for.
+	constexpr char BOOT[] = "BOOT = cdrom:\\RED.EXE;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFF00\r\n";
+	constexpr uint32_t FOLDERS = 18, ROOT = 19, TEXT = 20, PROGRAM = 21, SECTORS = 400, SECTOR = 2048;
+	std::vector<uint8_t> disc(SECTORS * SECTOR);
+	const auto both = [&](size_t to, uint32_t value, int bytes) { // little end first, then big
+		for (int i = 0; i < bytes; i++)
+			disc[to + static_cast<size_t>(i)] = disc[to + static_cast<size_t>(2 * bytes - 1 - i)] = static_cast<uint8_t>(value >> i * 8);
+	};
+	const auto entry = [&](size_t to, const std::string &name, uint32_t sector, uint32_t bytes, bool inner) {
+		const size_t size = 33 + name.size() + (name.size() % 2 ? 0 : 1);
+		disc[to] = static_cast<uint8_t>(size);
+		both(to + 2, sector, 4);
+		both(to + 10, bytes, 4);
+		disc[to + 25] = inner ? 2 : 0;
+		both(to + 28, 1, 2);
+		disc[to + 32] = static_cast<uint8_t>(name.size());
+		memcpy(&disc[to + 33], name.data(), name.size());
+		return to + size;
+	};
+	const size_t volume = 16 * SECTOR;
+	memcpy(&disc[volume], "\1CD001\1", 7);
+	memcpy(&disc[volume + 8], "PLAYSTATION", 11);
+	both(volume + 80, SECTORS, 4);
+	both(volume + 120, 1, 2);
+	both(volume + 124, 1, 2);
+	both(volume + 128, SECTOR, 2);
+	both(volume + 132, 10, 4);
+	disc[volume + 140] = FOLDERS;
+	entry(volume + 156, std::string(1, '\0'), ROOT, SECTOR, true);
+	memcpy(&disc[volume + SECTOR], "\377CD001\1", 7);
+	memcpy(&disc[FOLDERS * SECTOR], "\1\0\23\0\0\0\1\0\0\0", 10);
+	size_t slot = entry(ROOT * SECTOR, std::string(1, '\0'), ROOT, SECTOR, true);
+	slot = entry(slot, "\1", ROOT, SECTOR, true);
+	slot = entry(slot, "RED.EXE;1", PROGRAM, static_cast<uint32_t>(file.size()), false);
+	entry(slot, "SYSTEM.CNF;1", TEXT, sizeof BOOT - 1, false);
+	memcpy(&disc[TEXT * SECTOR], BOOT, sizeof BOOT - 1);
+	memcpy(&disc[PROGRAM * SECTOR], file.data(), file.size());
+	const auto decimal = [](uint32_t value) { return static_cast<char>(value / 10 << 4 | value % 10); };
+	const std::string path = folder + "/red.cue";
+	std::ofstream(path) << "FILE \"red.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n";
+	std::ofstream tracks(folder + "/red.bin", std::ios::binary);
+	for (uint32_t i = 0; i < SECTORS; i++) {
+		char raw[2352] = {};
+		memset(raw + 1, 0xFF, 10);
+		const uint32_t at_time = i + 150;
+		raw[12] = decimal(at_time / 75 / 60);
+		raw[13] = decimal(at_time / 75 % 60);
+		raw[14] = decimal(at_time % 75);
+		raw[15] = 2;
+		raw[18] = raw[22] = 8; // data
+		memcpy(raw + 24, &disc[i * SECTOR], SECTOR);
+		tracks.write(raw, sizeof raw);
+	}
+	tracks.close();
+
+	Kept kept;
+	Core core(kept, folder, folder);
+	CHECK(!core.load(folder + "/none.cue"));
+	CHECK(core.load(path) && core.discs() == 1 && !core.next_disc());
+	const Buttons nothing[PORTS] = {};
+	// The middle one, without the lowest bits, which 16 bit pictures don't have.
+	const auto color = [&] {
+		if (core.format() == RETRO_PIXEL_FORMAT_XRGB8888)
+			return static_cast<const uint32_t *>(kept.middle)[kept.center] & 0xF8F8F8;
+		const unsigned pixel = static_cast<const uint16_t *>(kept.middle)[kept.center];
+		return (pixel >> 11) << 19 | (pixel >> 6 & 31) << 11 | (pixel & 31) << 3;
+	};
+	for (int i = 0; i < 900; i++)
+		core.run(nothing);
+	printf("ps1: %u x %u, %.2f a second, sound at %.0f, color %06X\n", kept.size.first, kept.size.second, core.frame_rate(), core.sound_rate(), color());
+	CHECK(core.sound_rate() == 44100 && core.frame_rate() > 59 && core.frame_rate() < 60);
+	CHECK(kept.size.first >= 256 && kept.size.second >= 200 && color() == 0xF80000);
+	const std::vector<uint8_t> state = core.state();
+	CHECK(!state.empty() && core.restore(state));
+	core.run(nothing);
+	CHECK(color() == 0xF80000);
+}
+
 static void test_again(const std::string &folder, const std::string &rom)
 {
 	Kept kept;
@@ -297,7 +408,11 @@ int main(int argc, char **argv)
 		test_again(argv[1], argv[2]);
 		return failures ? 1 : 0;
 	}
-	if (argc > 1) {
+	retro_system_info about = {};
+	retro_get_system_info(&about);
+	if (argc > 1 && strstr(about.valid_extensions, "psexe")) {
+		test_playstation(argv[1]);
+	} else if (argc > 1) {
 		test_core(argv[1], argv[0]);
 	} else {
 		test_request();

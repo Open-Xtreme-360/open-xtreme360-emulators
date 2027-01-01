@@ -21,6 +21,8 @@ constexpr Words WORDS[] = {
 	{ "continue", "Continue", "Continuar" },
 	{ "save", "Save state", "Salvar estado" },
 	{ "load", "Load state", "Carregar estado" },
+	{ "disc", "Next disc", "Próximo disco" },
+	{ "disc_in", "Disc changed", "Disco trocado" },
 	{ "reset", "Restart game", "Reiniciar jogo" },
 	{ "leave", "Back to Xtreme360", "Voltar ao Xtreme360" },
 	{ "hold", "Hold RT to speed up", "Segure RT para acelerar" },
@@ -33,10 +35,6 @@ constexpr Words WORDS[] = {
 	{ "failed_note", "The file may be damaged or of a kind that isn't supported. Press B to go back.",
 		"O arquivo pode estar com defeito ou ser de um tipo sem suporte. Aperte B para voltar." },
 };
-
-constexpr const char *LINES[] = { "continue", "save", "load", "reset", "leave" };
-constexpr Choice CHOICES[] = { Choice::Continue, Choice::SaveState, Choice::LoadState, Choice::Reset, Choice::Leave };
-constexpr int COUNT = 5;
 
 ImU32 color(uint32_t rgb, float alpha = 1)
 {
@@ -56,6 +54,17 @@ Menu::Menu(const std::string &language, uint32_t accent, const std::string &titl
 	: portuguese_(language.starts_with("pt")), accent_(accent), title_(title), title_font_(load(asset_title_font, asset_title_font_end)),
 	  text_font_(load(asset_text_font, asset_text_font_end))
 {
+	offer(false, true);
+}
+
+void Menu::offer(bool discs, bool speed)
+{
+	lines_ = { { "continue", Choice::Continue }, { "save", Choice::SaveState }, { "load", Choice::LoadState } };
+	if (discs)
+		lines_.push_back({ "disc", Choice::Disc });
+	lines_.push_back({ "reset", Choice::Reset });
+	lines_.push_back({ "leave", Choice::Leave });
+	speed_ = speed;
 }
 
 const char *Menu::text(const char *key) const
@@ -89,12 +98,12 @@ Choice Menu::update(uint16_t pressed, float seconds)
 	if (!open_)
 		return Choice::None;
 	if (pressed & UP)
-		line_ = (line_ + COUNT - 1) % COUNT;
+		line_ = (line_ + lines_.size() - 1) % lines_.size();
 	if (pressed & DOWN)
-		line_ = (line_ + 1) % COUNT;
+		line_ = (line_ + 1) % lines_.size();
 	if (pressed & (B | START))
 		return Choice::Continue;
-	return pressed & A ? CHOICES[line_] : Choice::None;
+	return pressed & A ? lines_[line_].choice : Choice::None;
 }
 
 void Menu::draw(ImDrawList &list, float height) const
@@ -119,13 +128,14 @@ void Menu::draw(ImDrawList &list, float height) const
 		write(title_font_, 30, 48, 56, color(INK), title_.c_str());
 		list.PopClipRect();
 		const uint32_t light = (accent_ >> 16 & 0xFF) * 3 + (accent_ >> 8 & 0xFF) * 6 + (accent_ & 0xFF);
-		for (int i = 0; i < COUNT; i++) {
+		for (size_t i = 0; i < lines_.size(); i++) {
 			const float y = 124 + static_cast<float>(i) * 66;
 			const bool here = i == line_;
 			list.AddRectFilled(at(48, y), at(372, y + 56), color(here ? accent_ : SURFACE), 10 * unit);
-			write(text_font_, 22, 68, y + 15, color(here && light > 1280 ? GROUND : INK), text(LINES[i]));
+			write(text_font_, 22, 68, y + 15, color(here && light > 1280 ? GROUND : INK), text(lines_[i].key));
 		}
-		write(text_font_, 18, 48, 640, color(DIM), text("hold"));
+		if (speed_)
+			write(text_font_, 18, 48, 640, color(DIM), text("hold"));
 	}
 	if (notice_left_ > 0) {
 		const char *const what = text(notice_);

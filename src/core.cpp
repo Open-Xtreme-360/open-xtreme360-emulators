@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "core.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -15,6 +16,7 @@ std::map<std::string, std::string, std::less<>> options;
 retro_pixel_format pixels = RETRO_PIXEL_FORMAT_0RGB1555;
 retro_system_av_info info;
 Buttons pads[PORTS];
+retro_disk_control_callback drive;
 
 // Where we'd rather not have the core's own default.
 const std::map<std::string, std::string, std::less<>> CHOSEN = {
@@ -22,6 +24,10 @@ const std::map<std::string, std::string, std::less<>> CHOSEN = {
 	// The game on the console's first processor core and its picture on the second.
 	{ "supafaust_thread_affinity_emu", "0x1" },
 	{ "supafaust_thread_affinity_ppu", "0x4" },
+	{ "swanstation_GPU_Renderer", "Software" },
+	{ "swanstation_GPU_UseThread", "true" },
+	{ "swanstation_CDROM_ReadThread", "true" },
+	{ "swanstation_CPU_FastmemMode", "Disabled" },
 };
 
 void core_log(retro_log_level level, const char *format, ...)
@@ -104,6 +110,9 @@ bool environment(unsigned command, void *data)
 		return true;
 	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
 		info = *static_cast<const retro_system_av_info *>(data);
+		return true;
+	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE:
+		drive = *static_cast<const retro_disk_control_callback *>(data);
 		return true;
 	case RETRO_ENVIRONMENT_SET_MESSAGE:
 		output->log(static_cast<const retro_message *>(data)->msg);
@@ -203,11 +212,28 @@ bool Core::load(const std::string &rom)
 		game.data = rom_.data();
 		game.size = rom_.size();
 	}
+#ifdef PLAYER_DUALSHOCK
+	// It's plugged in before the console is turned on.
+	constexpr unsigned PAD = RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 0);
+#else
+	constexpr unsigned PAD = RETRO_DEVICE_JOYPAD;
+#endif
+	const auto plug_in = [] {
+		for (unsigned port = 0; port < 2; port++)
+			retro_set_controller_port_device(port, PAD);
+	};
+	if (PAD != RETRO_DEVICE_JOYPAD)
+		plug_in();
+	// Some would open their console with nothing in it.
+	FILE *const there = fopen(rom.c_str(), "rb");
+	if (!there)
+		return false;
+	fclose(there);
 	loaded_ = retro_load_game(&game);
 	if (loaded_) {
 		retro_get_system_av_info(&info);
-		for (unsigned port = 0; port < 2; port++)
-			retro_set_controller_port_device(port, RETRO_DEVICE_JOYPAD);
+		if (PAD == RETRO_DEVICE_JOYPAD)
+			plug_in();
 	}
 	return loaded_;
 }
@@ -240,6 +266,13 @@ std::vector<uint8_t> Core::state() const
 bool Core::restore(const std::vector<uint8_t> &state)
 {
 	return !state.empty() && retro_unserialize(state.data(), state.size());
+}
+
+unsigned Core::discs() const { return drive.get_num_images ? std::max(1u, drive.get_num_images()) : 1; }
+
+bool Core::next_disc()
+{
+	return discs() > 1 && drive.set_eject_state(true) && drive.set_image_index((drive.get_image_index() + 1) % discs()) && drive.set_eject_state(false);
 }
 
 Core::Memory Core::memory(unsigned kind)

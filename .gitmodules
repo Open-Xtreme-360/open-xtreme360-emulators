@@ -26,3 +26,7 @@
 	path = third_party/clownmdemu-libretro
 	url = https://github.com/Clownacy/clownmdemu-libretro.git
 	ignore = dirty
+[submodule "third_party/swanstation"]
+	path = third_party/swanstation
+	url = https://github.com/xenosworks/swanstation-xenon.git
+	ignore = dirty

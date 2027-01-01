@@ -6,14 +6,15 @@
 	"license": "GPL, AGPL, MPL",
 	"name": { "en": "Emulators", "pt-BR": "Emuladores" },
 	"note": {
-		"en": "NES, SNES, Mega Drive, Game Boy and GBA. Put your games in Roms, and they show in Games.",
-		"pt-BR": "NES, SNES, Mega Drive, Game Boy e GBA. Ponha seus jogos em Roms, e eles aparecem em Jogos."
+		"en": "NES, SNES, Mega Drive, PS1, Game Boy and GBA. Put your games in Roms, and they show in Games.",
+		"pt-BR": "NES, SNES, Mega Drive, PS1, Game Boy e GBA. Ponha seus jogos em Roms, e eles aparecem em Jogos."
 	},
 	"systems": [
 		{ "name": "NES", "program": "nes.xex", "extensions": ["nes", "unf", "unif"] },
 		{ "name": "Game Boy", "program": "gameboy.xex", "extensions": ["gb", "gbc", "dmg"] },
 		{ "name": "GBA", "program": "gba.xex", "extensions": ["gba"] },
 		{ "name": "SNES", "program": "snes.xex", "extensions": ["sfc", "smc"] },
-		{ "name": "Mega Drive", "program": "megadrive.xex", "extensions": ["md", "gen"] }
+		{ "name": "Mega Drive", "program": "megadrive.xex", "extensions": ["md", "gen"] },
+		{ "name": "PS1", "program": "ps1.xex", "extensions": ["m3u", "cue", "chd", "pbp"] }
 	]
 }

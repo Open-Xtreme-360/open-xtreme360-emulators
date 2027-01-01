@@ -5,6 +5,7 @@
 #include <cinttypes>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <sys/stat.h>
@@ -38,6 +39,11 @@ constexpr uint32_t STALL_MS = 5000;
 constexpr float REFRESH = 60;
 // Frames of the game for each of the screen's as RT is held.
 constexpr int FAST = 4;
+#ifdef PLAYER_DUALSHOCK
+constexpr bool DUALSHOCK = true; // the sticks and triggers are the game's
+#else
+constexpr bool DUALSHOCK = false;
+#endif
 
 float milliseconds_since(Clock::time_point start) { return std::chrono::duration<float, std::milli>(Clock::now() - start).count(); }
 
@@ -263,7 +269,7 @@ private:
 
 Player::Pads Player::read_pads()
 {
-	constexpr int16_t STICK = 14000;
+	constexpr int16_t STICK = 14000, REST = 6000;
 	constexpr uint8_t TRIGGER = 100;
 	struct Pair {
 		uint16_t pad;
@@ -282,6 +288,9 @@ Player::Pads Player::read_pads()
 		{ INPUT_GAMEPAD_A, RETRO_DEVICE_ID_JOYPAD_B }, { INPUT_GAMEPAD_B, RETRO_DEVICE_ID_JOYPAD_A },
 		{ INPUT_GAMEPAD_X, RETRO_DEVICE_ID_JOYPAD_Y }, { INPUT_GAMEPAD_Y, RETRO_DEVICE_ID_JOYPAD_X },
 #endif
+#ifdef PLAYER_DUALSHOCK
+		{ INPUT_GAMEPAD_LEFT_THUMB, RETRO_DEVICE_ID_JOYPAD_L3 }, { INPUT_GAMEPAD_RIGHT_THUMB, RETRO_DEVICE_ID_JOYPAD_R3 },
+#endif
 	};
 	constexpr uint16_t BOTH_STICKS = INPUT_GAMEPAD_LEFT_THUMB | INPUT_GAMEPAD_RIGHT_THUMB;
 	Pads pads;
@@ -296,16 +305,24 @@ Player::Pads Player::read_pads()
 		buttons |= pad.thumb_lx > STICK ? INPUT_GAMEPAD_DPAD_RIGHT : pad.thumb_lx < -STICK ? INPUT_GAMEPAD_DPAD_LEFT : 0;
 		player::Buttons &game = pads.game[port];
 		for (const Pair &pair : COMMON) {
-			if (buttons & pair.pad)
+			if ((DUALSHOCK ? pad.buttons : buttons) & pair.pad)
 				game.pressed |= static_cast<uint16_t>(1u << pair.button);
+		}
+		if (DUALSHOCK) {
+			game.pressed |= static_cast<uint16_t>((pad.left_trigger > TRIGGER) << RETRO_DEVICE_ID_JOYPAD_L2 | (pad.right_trigger > TRIGGER) << RETRO_DEVICE_ID_JOYPAD_R2);
 		}
 		const auto down = [](int16_t up) { return static_cast<int16_t>(up == INT16_MIN ? INT16_MAX : -up); };
 		game.sticks[0][0] = pad.thumb_lx;
 		game.sticks[0][1] = down(pad.thumb_ly);
 		game.sticks[1][0] = pad.thumb_rx;
 		game.sticks[1][1] = down(pad.thumb_ry);
+		// A worn stick at rest isn't moving.
+		for (int16_t(&stick)[2] : game.sticks) {
+			if (std::abs(stick[0]) < REST && std::abs(stick[1]) < REST)
+				stick[0] = stick[1] = 0;
+		}
 		pads.menu |= (pad.buttons & BOTH_STICKS) == BOTH_STICKS;
-		pads.fast |= pad.right_trigger > TRIGGER;
+		pads.fast |= !DUALSHOCK && pad.right_trigger > TRIGGER;
 		held |= buttons;
 	}
 	pads.pressed = held & static_cast<uint16_t>(~held_);
@@ -363,6 +380,9 @@ void Player::choose(player::Choice choice)
 		saves_.wait();
 		std::vector<uint8_t> bytes;
 		menu_.notice(player::read_file(state, bytes) && core_->restore(bytes) ? "loaded" : "no_state");
+	} else if (choice == Choice::Disc) {
+		if (core_->next_disc())
+			menu_.notice("disc_in");
 	} else if (choice == Choice::Reset) {
 		core_->reset();
 	}
@@ -446,6 +466,7 @@ void Player::run()
 		battery_.emplace(request_.rom, saves_);
 		battery_->load();
 		speaker_.open();
+		menu_.offer(core_->discs() > 1, !DUALSHOCK);
 		menu_.notice("open");
 	}
 	const bool playing = battery_.has_value();

@@ -1,8 +1,8 @@
 # Xtreme360 Emulators
 
-A plug-in that plays NES, SNES, Mega Drive, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
+A plug-in that plays NES, SNES, Mega Drive, PS1, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
 
-*Um plug-in que roda jogos de NES, SNES, Mega Drive, Game Boy e GBA no Xtreme360, em Full HD.*
+*Um plug-in que roda jogos de NES, SNES, Mega Drive, PS1, Game Boy e GBA no Xtreme360, em Full HD.*
 
 | | |
 |---|---|
@@ -16,6 +16,7 @@ A plug-in that plays NES, SNES, Mega Drive, Game Boy and GBA games in [Xtreme360
 | NES | `.nes` `.unf` `.unif` | FCEUmm |
 | SNES | `.sfc` `.smc` | Supafaust |
 | Mega Drive | `.md` `.gen` | ClownMDEmu |
+| PS1 | `.cue` `.chd` `.pbp` `.m3u` | SwanStation, with OpenBIOS |
 | Game Boy, Game Boy Color | `.gb` `.gbc` `.dmg` | Gambatte |
 | Game Boy Advance | `.gba` | mGBA |
 
