@@ -9,6 +9,18 @@
 		"en": "NES, SNES, Mega Drive, PS1, Game Boy and GBA. Put your games in Roms, and they show in Games.",
 		"pt-BR": "NES, SNES, Mega Drive, PS1, Game Boy e GBA. Ponha seus jogos em Roms, e eles aparecem em Jogos."
 	},
+	"help": {
+		"en": [
+			"Copy your own games to Roms, in a folder for each system: Roms/SNES.",
+			"Turn this on. They show in the Games tab.",
+			"In a game, press both sticks in for the menu: save, load and leave."
+		],
+		"pt-BR": [
+			"Copie seus próprios jogos para Roms, uma pasta por sistema: Roms/SNES.",
+			"Ligue este plug-in. Eles aparecem na aba Jogos.",
+			"No jogo, aperte os dois analógicos para o menu: salvar, carregar e sair."
+		]
+	},
 	"systems": [
 		{ "name": "NES", "program": "nes.xex", "extensions": ["nes", "unf", "unif"] },
 		{ "name": "Game Boy", "program": "gameboy.xex", "extensions": ["gb", "gbc", "dmg"] },

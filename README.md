@@ -1,6 +1,6 @@
 # Xtreme360 Emulators
 
-A plug-in that plays NES, SNES, Mega Drive, PS1, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
+A plug-in that plays NES, SNES, Mega Drive, PS1, Game Boy and GBA games in [Xtreme360](https://github.com/Open-Xtreme-360/open-xtreme360), in Full HD.
 
 *Um plug-in que roda jogos de NES, SNES, Mega Drive, PS1, Game Boy e GBA no Xtreme360, em Full HD.*
 
@@ -27,8 +27,8 @@ No games are included, and we don't help to find them.
 On Linux, with Git and Podman:
 
 ```bash
-git clone --recurse-submodules https://github.com/msntsroot/xtreme360-emulators.git
-cd xtreme360-emulators
+git clone --recurse-submodules https://github.com/Open-Xtreme-360/open-xtreme360-emulators.git
+cd open-xtreme360-emulators
 tools/test.sh       # tests, on the PC
 tools/package.sh    # the plug-in, in dist/
 ```
