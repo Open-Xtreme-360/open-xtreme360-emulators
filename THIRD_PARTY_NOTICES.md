@@ -1,0 +1,16 @@
+# What this is made of
+
+The player in `src/` is under the MIT license (`LICENSE`). Each program links it with one core, so each program as a
+whole is under its core's license, and its source is this repository at the version's tag.
+
+| Part | License | Used for |
+|---|---|---|
+| [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0-or-later | `nes.xex` |
+| [Gambatte](https://github.com/libretro/gambatte-libretro) | GPL-2.0 | `gameboy.xex` |
+| [libretro API and libretro-common](https://github.com/libretro/libretro-common) | MIT | How cores and the player talk |
+| [xsdk](https://github.com/xenosworks/xsdk) | MIT | Everything that talks to the console |
+| [Dear ImGui](https://github.com/xenosworks/imgui-xenon) | MIT | The pause menu |
+| [Red Hat fonts](https://github.com/RedHatOfficial/RedHatFont) | OFL-1.1 | The pause menu's letters |
+| [newlib](https://sourceware.org/newlib/) | BSD and similar | C library |
+
+No game, BIOS or any other file of a console's maker is included.

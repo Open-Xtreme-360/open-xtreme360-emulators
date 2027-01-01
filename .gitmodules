@@ -1,0 +1,16 @@
+[submodule "third_party/xsdk"]
+	ignore = dirty
+	path = third_party/xsdk
+	url = https://github.com/xenosworks/xsdk.git
+[submodule "third_party/imgui-xenon"]
+	ignore = dirty
+	path = third_party/imgui-xenon
+	url = https://github.com/xenosworks/imgui-xenon.git
+[submodule "third_party/libretro-fceumm"]
+	path = third_party/libretro-fceumm
+	url = https://github.com/libretro/libretro-fceumm.git
+	ignore = dirty
+[submodule "third_party/gambatte-libretro"]
+	path = third_party/gambatte-libretro
+	url = https://github.com/libretro/gambatte-libretro.git
+	ignore = dirty

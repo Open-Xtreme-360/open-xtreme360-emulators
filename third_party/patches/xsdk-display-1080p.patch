@@ -1,0 +1,147 @@
+diff --git a/include/xsdk/display.h b/include/xsdk/display.h
+index 0e307d0..4721070 100644
+--- a/include/xsdk/display.h
++++ b/include/xsdk/display.h
+@@ -16,6 +16,10 @@ typedef enum {
+ 	// 1280x720, which the display scales to the console's output, through xsdk_present between black bars where the
+ 	// screen is 4:3; on an interlaced output, the kernel's mode instead.
+ 	XSDK_DISPLAY_720P,
++	// 1920x1080 shown 1:1, where the console's output is that, progressive and widescreen; elsewhere XSDK_DISPLAY_720P.
++	// A frame's colour alone fits eDRAM: xsdk_gpu_set_target_at(1920, 1080, 0, 0), with no depth test and with
++	// xsdk_gpu_set_resolve_clears(true, false).
++	XSDK_DISPLAY_1080P,
+ 	// The kernel's own front buffer and scaling, 640x480 on the console tested.
+ 	XSDK_DISPLAY_KERNEL,
+ } XsdkDisplayMode;
+diff --git a/src/display.c b/src/display.c
+index 2c81e3f..ed3e8d4 100644
+--- a/src/display.c
++++ b/src/display.c
+@@ -40,6 +40,10 @@ enum {
+ 	AVIVO_D1SCL_UPDATE = 0x1973,
+ 	// The viewport's width over 4, less one (libxenon:drivers/xenos/xenos.c:390, 397).
+ 	UNKNOWN_197A = 0x197A,
++	// The line, in the viewport's own, whose interrupt has the kernel give its threads of priority 2 to 9 a slice of
++	// hardware threads 2 to 5, the only time they get under a title: the line and the next, high (kernel 17559,
++	// 0x800D0468 and 0x80074E58).
++	D1MODE_VLINE_START_END = 0x194E,
+ };
+ 
+ enum {
+@@ -51,10 +55,14 @@ enum {
+ 	LUT_ALL_CHANNELS = 7,
+ 	WIDTH_720P = 1280,
+ 	HEIGHT_720P = 720,
++	WIDTH_1080P = 1920,
++	HEIGHT_1080P = 1080,
+ 	SCALE_ONE_LOG2 = 24,
+ 	// 2 taps each way through the built-in filter, the only setting that scaled whole (docs/HARDWARE.md).
+ 	TWO_TAPS = 0x101,
+ 	TAPS = 2,
++	// How far above the viewport's end the kernel has the slice line, in hundredths of its height.
++	SLICE_LINE_PERCENT = 6,
+ 	BUILT_IN_FILTER = 0x100,
+ 	// Holds the scaler's registers until it's released (xf86-video-radeonhd:src/rhd_regs.h:412-413).
+ 	SCALER_UPDATE_LOCK = 0x10000,
+@@ -81,6 +89,7 @@ enum {
+ 	VERTICAL_FILTER,
+ 	VERTICAL_SCALE,
+ 	VERTICAL_PHASE,
++	SLICE_LINE,
+ 	SCALER_REGISTERS,
+ };
+ 
+@@ -89,12 +98,13 @@ _Static_assert((int)SCALER_REGISTERS == (int)DISPLAY_SCALER_REGISTERS, "DisplayS
+ // The registers the scaling probes wrote and put back, which gave the display back to XAM (docs/HARDWARE.md).
+ static const uint32_t scaler_registers[SCALER_REGISTERS] = { AVIVO_D1SCL_SCALER_ENABLE, AVIVO_D1SCL_SCALER_TAP_CONTROL,
+ 	AVIVO_D1MODE_VIEWPORT_SIZE, UNKNOWN_197A, UNKNOWN_196C, UNKNOWN_196D, UNKNOWN_196E, UNKNOWN_1970, UNKNOWN_1971,
+-	UNKNOWN_1972 };
++	UNKNOWN_1972, D1MODE_VLINE_START_END };
+ 
+ static bool is_open;
++static uint32_t mode_width;
+ static uint32_t mode_height;
+ static Surface old_surface;
+-// Set while the title's front buffer is 1280x720 on the SDK's scaling rather than the kernel's.
++// Set while the title's front buffer is 1280x720 or 1920x1080 on the SDK's scaling rather than the kernel's.
+ static bool scaling;
+ // Set where the screen is 4:3, or the title forced it, for xsdk_present to letterbox its frames.
+ static bool letterboxed;
+@@ -152,10 +162,14 @@ static void plan_values(uint32_t width, uint32_t height, uint32_t *values)
+ 	values[VERTICAL_FILTER] = old_scaler[VERTICAL_FILTER] | BUILT_IN_FILTER;
+ 	values[VERTICAL_SCALE] = vertical;
+ 	values[VERTICAL_PHASE] = phase(vertical);
++	// The kernel's is for the viewport it set. Past the end of a shorter one, as XAM's 480 lines can be, it never comes,
++	// and the Guide's threads stop with it.
++	const uint32_t line = (height - height * SLICE_LINE_PERCENT / 100) & ~1u;
++	values[SLICE_LINE] = (line + 1) << 16 | line;
+ }
+ 
+-// Plans 1280x720 filling the output.
+-static bool plan_scaler(void)
++// Plans the mode's front buffer filling the output.
++static bool plan_scaler(XsdkDisplayMode mode)
+ {
+ 	VIDEO_MODE video;
+ 	VdQueryVideoMode(&video);
+@@ -166,11 +180,17 @@ static bool plan_scaler(void)
+ 	}
+ 	for (uint32_t i = 0; i < SCALER_REGISTERS; i++)
+ 		old_scaler[i] = gpu_registers[scaler_registers[i]];
++	xsdk_log_write("display: the kernel's slice line is %u of %u", (unsigned)(old_scaler[SLICE_LINE] & 0xFFFF),
++		(unsigned)(old_scaler[VIEWPORT_SIZE] & 0xFFFF));
+ 	output_width = video.display_width;
+ 	output_height = video.display_height;
+ 	letterboxed = !video.is_widescreen || letterbox_forced;
+-	plan_values(WIDTH_720P, HEIGHT_720P, new_scaler);
+-	xsdk_log_write("display: 1280x720 %s to the %ux%u output", new_scaler[SCALER_ENABLE] ? "scaled" : "shown 1:1",
++	const bool full = mode == XSDK_DISPLAY_1080P && output_width == WIDTH_1080P && output_height == HEIGHT_1080P &&
++		!letterboxed;
++	mode_width = full ? WIDTH_1080P : WIDTH_720P;
++	mode_height = full ? HEIGHT_1080P : HEIGHT_720P;
++	plan_values(mode_width, mode_height, new_scaler);
++	xsdk_log_write("display: %ux%u %s to the %ux%u output", (unsigned)mode_width, (unsigned)mode_height, new_scaler[SCALER_ENABLE] ? "scaled" : "shown 1:1",
+ 		(unsigned)video.display_width, (unsigned)video.display_height);
+ 	if (letterboxed)
+ 		xsdk_log_write("display: xsdk_present letterboxes its frames, as %s",
+@@ -229,11 +249,14 @@ NTSTATUS xsdk_display_open(XsdkDisplayMode mode, uint32_t *width, uint32_t *heig
+ 		.x_end = gpu_registers[D1GRPH_X_END],
+ 		.y_end = gpu_registers[D1GRPH_Y_END],
+ 	};
+-	scaling = mode == XSDK_DISPLAY_720P && plan_scaler();
++	scaling = mode != XSDK_DISPLAY_KERNEL && plan_scaler(mode);
+ 	scaler_applied = false;
+-	*width = scaling ? WIDTH_720P : viewport >> 16;
+-	*height = scaling ? HEIGHT_720P : viewport & 0xFFFF;
+-	mode_height = *height;
++	if (!scaling) {
++		mode_width = viewport >> 16;
++		mode_height = viewport & 0xFFFF;
++	}
++	*width = mode_width;
++	*height = mode_height;
+ 	is_open = true;
+ 	return STATUS_SUCCESS;
+ }
+@@ -303,7 +326,7 @@ NTSTATUS xsdk_display_show(uint32_t address, uint32_t pitch_pixels)
+ 	const Surface surface = { .address = address, .pitch = pitch_pixels, .x_end = pitch_pixels, .y_end = mode_height };
+ 	if (!scaling)
+ 		return apply(&surface);
+-	DisplaySize size = { .pitch = pitch_pixels, .width = WIDTH_720P, .height = mode_height };
++	DisplaySize size = { .pitch = pitch_pixels, .width = mode_width, .height = mode_height };
+ 	memcpy(size.scaler, new_scaler, sizeof size.scaler);
+ 	return xsdk_display_show_sized(address, &size);
+ }
+diff --git a/src/gpu_private.h b/src/gpu_private.h
+index f2bf7e1..4f4616f 100644
+--- a/src/gpu_private.h
++++ b/src/gpu_private.h
+@@ -303,7 +303,7 @@ void xsdk_gpu_resolve_band(uint32_t target, const XsdkTexture *texture, const fl
+ void xsdk_display_flip(uint32_t address);
+ 
+ enum {
+-	DISPLAY_SCALER_REGISTERS = 10,
++	DISPLAY_SCALER_REGISTERS = 11,
+ };
+ 
+ // A surface's size and the scaler that fills the output with it, planned outside the vblank callback.

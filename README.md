@@ -1,0 +1,34 @@
+# Xtreme360 Emulators
+
+A plug-in that plays NES and Game Boy games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
+
+*Um plug-in que roda jogos de NES e Game Boy no Xtreme360, em Full HD.*
+
+| | |
+|---|---|
+| **Your games / Seus jogos** | `Roms\`, on the hard drive or a USB drive. They show in **Games** / Aparecem em **Jogos** |
+| **Menu** | Press both sticks in / Aperte os dois analógicos |
+| **Speed up / Acelerar** | Hold / Segure **RT** |
+| **Saves** | In `saves`, beside the game / Em `saves`, ao lado do jogo |
+
+| System | Files | Core |
+|---|---|---|
+| NES | `.nes` `.unf` `.unif` | FCEUmm |
+| Game Boy, Game Boy Color | `.gb` `.gbc` `.dmg` | Gambatte |
+
+No games are included, and we don't help to find them.
+
+## Building
+
+On Linux, with Git and Podman:
+
+```bash
+git clone --recurse-submodules https://github.com/msntsroot/xtreme360-emulators.git
+cd xtreme360-emulators
+tools/test.sh       # tests, on the PC
+tools/package.sh    # the plug-in, in dist/
+```
+
+To add a system, add its [libretro](https://docs.libretro.com) core to `CMakeLists.txt` and to `plugin.json`.
+
+The player is MIT; each program is under its core's license ([details](THIRD_PARTY_NOTICES.md)).

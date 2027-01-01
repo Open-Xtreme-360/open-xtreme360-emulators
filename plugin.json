@@ -1,0 +1,16 @@
+{
+	"id": "emulators",
+	"version": "@VERSION@",
+	"launcher": "0.0.3",
+	"author": "Xtreme360",
+	"license": "GPL-2.0",
+	"name": { "en": "Emulators", "pt-BR": "Emuladores" },
+	"note": {
+		"en": "NES and Game Boy. Put your games in Roms, and they show in Games.",
+		"pt-BR": "NES e Game Boy. Ponha seus jogos em Roms, e eles aparecem em Jogos."
+	},
+	"systems": [
+		{ "name": "NES", "program": "nes.xex", "extensions": ["nes", "unf", "unif"] },
+		{ "name": "Game Boy", "program": "gameboy.xex", "extensions": ["gb", "gbc", "dmg"] }
+	]
+}
