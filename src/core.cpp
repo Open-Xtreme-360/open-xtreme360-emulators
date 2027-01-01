@@ -19,6 +19,9 @@ Buttons pads[PORTS];
 // Where we'd rather not have the core's own default.
 const std::map<std::string, std::string, std::less<>> CHOSEN = {
 	{ "gambatte_gb_colorization", "auto" }, // as a Game Boy Color shows them
+	// The game on the console's first processor core and its picture on the second.
+	{ "supafaust_thread_affinity_emu", "0x1" },
+	{ "supafaust_thread_affinity_ppu", "0x4" },
 };
 
 void core_log(retro_log_level level, const char *format, ...)

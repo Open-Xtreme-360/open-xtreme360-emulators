@@ -1,8 +1,8 @@
 # Xtreme360 Emulators
 
-A plug-in that plays NES, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
+A plug-in that plays NES, SNES, Mega Drive, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
 
-*Um plug-in que roda jogos de NES, Game Boy e GBA no Xtreme360, em Full HD.*
+*Um plug-in que roda jogos de NES, SNES, Mega Drive, Game Boy e GBA no Xtreme360, em Full HD.*
 
 | | |
 |---|---|
@@ -14,6 +14,8 @@ A plug-in that plays NES, Game Boy and GBA games in [Xtreme360](https://github.c
 | System | Files | Core |
 |---|---|---|
 | NES | `.nes` `.unf` `.unif` | FCEUmm |
+| SNES | `.sfc` `.smc` | Supafaust |
+| Mega Drive | `.md` `.gen` | ClownMDEmu |
 | Game Boy, Game Boy Color | `.gb` `.gbc` `.dmg` | Gambatte |
 | Game Boy Advance | `.gba` | mGBA |
 
@@ -32,4 +34,4 @@ tools/package.sh    # the plug-in, in dist/
 
 To add a system, add its [libretro](https://docs.libretro.com) core to `CMakeLists.txt` and to `plugin.json`.
 
-The player is MIT; each program is under its core's license ([details](THIRD_PARTY_NOTICES.md)).
+Only open source cores. The player is MIT; each program is under its core's license ([details](THIRD_PARTY_NOTICES.md)).

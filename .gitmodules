@@ -18,3 +18,11 @@
 	path = third_party/mgba
 	url = https://github.com/libretro/mgba.git
 	ignore = dirty
+[submodule "third_party/supafaust"]
+	path = third_party/supafaust
+	url = https://github.com/libretro/supafaust.git
+	ignore = dirty
+[submodule "third_party/clownmdemu-libretro"]
+	path = third_party/clownmdemu-libretro
+	url = https://github.com/Clownacy/clownmdemu-libretro.git
+	ignore = dirty

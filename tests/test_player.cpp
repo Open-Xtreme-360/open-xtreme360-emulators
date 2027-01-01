@@ -2,6 +2,7 @@
 // Runs a real core without a console. Its game is a tiny program made here, as no game goes in this project.
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -35,7 +36,7 @@ static void test_request()
 static void test_sound()
 {
 	// Each rate comes out as the same tone, without gaps, though the screen runs the game a little slow or fast.
-	for (const double rate : { 32768.0, 44100.0, 48000.0 }) {
+	for (const double rate : { 32045.0, 44100.0, 48000.0, 223721.0 }) {
 		for (const double pace : { 0.997, 1.0, 1.003 }) {
 			const auto ring = std::make_unique<SoundRing>();
 			ring->set_rate(rate);
@@ -87,7 +88,8 @@ public:
 };
 
 // A cartridge with a battery that counts in its memory at every turn of its loop while A is up.
-enum Kind { Nes, GameBoy, Advance };
+enum Kind { Nes, Advance, GameBoy, Snes, MegaDrive };
+constexpr const char *EXTENSIONS[] = { "nes", "gba", "gb", "sfc", "md" };
 
 static std::vector<uint8_t> make_game(Kind kind)
 {
@@ -104,6 +106,49 @@ static std::vector<uint8_t> make_game(Kind kind)
 		memcpy(&rom[16], code, sizeof code);
 		for (const size_t vector : { 0x3FFA, 0x3FFC, 0x3FFE })
 			rom[16 + vector + 1] = 0xC0;
+		return rom;
+	}
+	if (kind == Snes) {
+		std::vector<uint8_t> rom(0x8000);
+		const uint8_t code[] = {
+			0x78, 0x9C, 0x21, 0x21, 0xA9, 0x1F, 0x8D, 0x22, 0x21, 0xA9, 0x00, 0x8D, 0x22, 0x21, // the background's color: red
+			0xA9, 0x0F, 0x8D, 0x00, 0x21, 0xA9, 0x01, 0x8D, 0x00, 0x42, // show it, and read the controllers
+			0xAD, 0x18, 0x42, 0x30, 0xFB, // while A is down, only that
+			0xAF, 0x00, 0x00, 0x70, 0x1A, 0x8F, 0x00, 0x00, 0x70, 0x80, 0xF0, // count at $70:0000
+		};
+		memcpy(rom.data(), code, sizeof code);
+		memcpy(&rom[0x7FC0], "COUNT                \x20\x02\x05\x03\x01", 26);
+		rom[0x7FFD] = 0x80;
+		uint16_t sum = 0xFF * 2;
+		for (const uint8_t byte : rom)
+			sum = static_cast<uint16_t>(sum + byte);
+		const uint16_t ends[2] = { static_cast<uint16_t>(~sum), sum };
+		for (int i = 0; i < 4; i++)
+			rom[0x7FDC + static_cast<size_t>(i)] = static_cast<uint8_t>(ends[i / 2] >> i % 2 * 8);
+		return rom;
+	}
+	if (kind == MegaDrive) {
+		std::vector<uint8_t> rom(0x8000);
+		const uint16_t code[] = {
+			0x33FC, 0x8004, 0x00C0, 0x0004, 0x33FC, 0x8700, 0x00C0, 0x0004, // the video chip's settings
+			0x23FC, 0xC000, 0x0000, 0x00C0, 0x0004, 0x33FC, 0x000E, 0x00C0, 0x0000, // the background's color: red
+			0x33FC, 0x8144, 0x00C0, 0x0004, // show it
+			0x13FC, 0x0040, 0x00A1, 0x0009, 0x13FC, 0x0040, 0x00A1, 0x0003, // the controller
+			0x0839, 0x0005, 0x00A1, 0x0003, 0x67F6, // while C is down, only that
+			0x5239, 0x0020, 0x0001, 0x60EE, // count at $200001
+		};
+		const auto write = [&](size_t at, uint16_t word) {
+			rom[at] = static_cast<uint8_t>(word >> 8);
+			rom[at + 1] = static_cast<uint8_t>(word);
+		};
+		write(0, 0x00FF);
+		write(2, 0xFF00);
+		write(6, 0x0200);
+		for (size_t i = 0; i < std::size(code); i++)
+			write(0x200 + i * 2, code[i]);
+		memcpy(&rom[0x100], "SEGA MEGA DRIVE ", 16);
+		memcpy(&rom[0x1B0], "RA\xF8\x20\x00\x20\x00\x01\x00\x20\x3F\xFF", 12);
+		memcpy(&rom[0x1F0], "JUE", 3);
 		return rom;
 	}
 	if (kind == Advance) {
@@ -143,16 +188,18 @@ static std::vector<uint8_t> make_game(Kind kind)
 	return rom;
 }
 
-static void test_core(const std::string &folder)
+static void test_core(const std::string &folder, const char *program)
 {
 	namespace fs = std::filesystem;
 	fs::remove_all(folder);
 	fs::create_directories(folder);
 	retro_system_info about = {};
 	retro_get_system_info(&about);
-	const Kind kind = strstr(about.valid_extensions, "nes") ? Nes : strstr(about.valid_extensions, "gba") ? Advance : GameBoy;
-	const char *const extension = kind == Nes ? ".nes" : kind == Advance ? ".gba" : ".gb";
-	const std::string rom = folder + "/count" + extension;
+	const std::string plays = std::string("|") + about.valid_extensions + "|";
+	Kind kind = Nes;
+	while (plays.find(std::string("|") + EXTENSIONS[kind] + "|") == std::string::npos)
+		kind = static_cast<Kind>(kind + 1);
+	const std::string extension = std::string(".") + EXTENSIONS[kind], rom = folder + "/count" + extension;
 	const std::vector<uint8_t> bytes = make_game(kind);
 	FILE *const file = fopen(rom.c_str(), "wb");
 	CHECK(file && fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size());
@@ -180,54 +227,81 @@ static void test_core(const std::string &folder)
 		play(120, up);
 		const Core::Memory memory = Core::memory(RETRO_MEMORY_SAVE_RAM);
 		CHECK(memory.size >= 0x2000);
-		CHECK(kept.pictures > 100 && kept.size == (kind == Nes ? std::pair(256u, 224u) : kind == Advance ? std::pair(240u, 160u) : std::pair(160u, 144u)) && !kept.colors.empty());
+		// The one byte the game counts in, wherever the core keeps it.
+		const auto count = [](const Core::Memory &from) {
+			unsigned sum = 0;
+			for (size_t i = 0; i < 16; i++)
+				sum += from.bytes[i];
+			return sum;
+		};
+		printf("%s: %u x %u, %.2f a second, sound at %.0f, %zu KB of saves\n", EXTENSIONS[kind], kept.size.first, kept.size.second, core.frame_rate(),
+			core.sound_rate(), memory.size >> 10);
+		CHECK(kept.pictures > 100 && kept.size == (kind == Advance ? std::pair(240u, 160u) : kind == GameBoy ? std::pair(160u, 144u) : std::pair(256u, 224u)) && !kept.colors.empty());
 		CHECK(kind == GameBoy || !kept.colors.contains(0));
 		CHECK(std::abs(static_cast<double>(kept.heard) - 2 * core.sound_rate()) < core.sound_rate() / 10);
 		// It's counting, so its save waits for it to stop.
-		const uint8_t counting = memory.bytes[0];
+		const unsigned counting = count(memory);
 		play(1, up);
-		CHECK(memory.bytes[0] != counting);
+		CHECK(count(memory) != counting);
 		saves.wait();
 		CHECK(!fs::exists(save_path(rom, ".srm")));
 		play(180, down);
-		const uint8_t stopped = memory.bytes[0];
+		const unsigned stopped = count(memory);
 		saves.wait();
 		std::vector<uint8_t> written;
-		CHECK(read_file(save_path(rom, ".srm"), written) && written.size() == memory.size && written[0] == stopped);
+		CHECK(read_file(save_path(rom, ".srm"), written) && written.size() == memory.size && count({ written.data(), written.size() }) == stopped);
 
 		const std::vector<uint8_t> state = core.state();
 		CHECK(!state.empty());
 		play(7, up);
-		CHECK(memory.bytes[0] != stopped);
+		CHECK(count(memory) != stopped);
 		// This one leaves the battery's memory as it is, so that going back never loses a save.
-		CHECK(core.restore(state) && (kind == Advance) != (memory.bytes[0] == stopped));
+		CHECK(core.restore(state) && (kind == Advance) != (count(memory) == stopped));
 		CHECK(!core.restore({}));
 		play(5, up);
 		battery.flush();
 		ended.assign(memory.bytes, memory.bytes + memory.size);
 		CHECK(saves.failed() == 0);
 	}
-	{
-		SaveWriter saves;
-		Core core(kept, folder, folder);
-		CHECK(core.load(rom));
-		Battery battery(rom, saves);
-		battery.load();
-		const Core::Memory memory = Core::memory(RETRO_MEMORY_SAVE_RAM);
-		CHECK(!memcmp(memory.bytes, ended.data(), ended.size()));
-		saves.write(folder + "/none/none/x.srm", { 1 });
-		saves.wait();
-		CHECK(saves.failed() == 1);
-	}
+	// Opened again, as the console does: a program that has just started.
+	FILE *const left = fopen((folder + "/left").c_str(), "wb");
+	CHECK(left && fwrite(ended.data(), 1, ended.size(), left) == ended.size());
+	fclose(left);
+	CHECK(!std::system((std::string(program) + " " + folder + " " + rom).c_str()));
 	for (const auto &entry : fs::directory_iterator(folder + "/saves"))
 		CHECK(entry.path().extension() != ".sr_");
+}
+
+static void test_again(const std::string &folder, const std::string &rom)
+{
+	Kept kept;
+	SaveWriter saves;
+	Core core(kept, folder, folder);
+	CHECK(core.load(rom));
+	Battery battery(rom, saves);
+	battery.load();
+	std::vector<uint8_t> left;
+	CHECK(read_file(folder + "/left", left));
+	// Some cores only learn how much there is as the game first uses it.
+	const Core::Memory memory = Core::memory(RETRO_MEMORY_SAVE_RAM);
+	CHECK(memory.size && !memcmp(memory.bytes, left.data(), std::min(left.size(), memory.size)));
+	saves.write(folder + "/none/none/x.srm", { 1 });
+	saves.wait();
+	CHECK(saves.failed() == 1);
 }
 
 int main(int argc, char **argv)
 {
 	setvbuf(stdout, nullptr, _IOLBF, 0);
-	test_request();
-	test_sound();
-	test_core(argc > 1 ? argv[1] : "test-core");
+	if (argc > 2) {
+		test_again(argv[1], argv[2]);
+		return failures ? 1 : 0;
+	}
+	if (argc > 1) {
+		test_core(argv[1], argv[0]);
+	} else {
+		test_request();
+		test_sound();
+	}
 	return failures ? 1 : 0;
 }

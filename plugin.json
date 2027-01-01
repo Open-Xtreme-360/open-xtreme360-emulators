@@ -3,15 +3,17 @@
 	"version": "@VERSION@",
 	"launcher": "0.0.3",
 	"author": "Xtreme360",
-	"license": "GPL-2.0",
+	"license": "GPL, AGPL, MPL",
 	"name": { "en": "Emulators", "pt-BR": "Emuladores" },
 	"note": {
-		"en": "NES, Game Boy and GBA. Put your games in Roms, and they show in Games.",
-		"pt-BR": "NES, Game Boy e GBA. Ponha seus jogos em Roms, e eles aparecem em Jogos."
+		"en": "NES, SNES, Mega Drive, Game Boy and GBA. Put your games in Roms, and they show in Games.",
+		"pt-BR": "NES, SNES, Mega Drive, Game Boy e GBA. Ponha seus jogos em Roms, e eles aparecem em Jogos."
 	},
 	"systems": [
 		{ "name": "NES", "program": "nes.xex", "extensions": ["nes", "unf", "unif"] },
 		{ "name": "Game Boy", "program": "gameboy.xex", "extensions": ["gb", "gbc", "dmg"] },
-		{ "name": "GBA", "program": "gba.xex", "extensions": ["gba"] }
+		{ "name": "GBA", "program": "gba.xex", "extensions": ["gba"] },
+		{ "name": "SNES", "program": "snes.xex", "extensions": ["sfc", "smc"] },
+		{ "name": "Mega Drive", "program": "megadrive.xex", "extensions": ["md", "gen"] }
 	]
 }

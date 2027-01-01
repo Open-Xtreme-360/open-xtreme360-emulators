@@ -5,12 +5,26 @@
 
 namespace player {
 
+void SoundRing::set_rate(double rate)
+{
+	together_ = std::max(1u, static_cast<uint32_t>(rate / OUTPUT_RATE));
+	rate_.store(static_cast<float>(rate / together_), std::memory_order_relaxed);
+}
+
 void SoundRing::put(const int16_t *stereo, size_t frames)
 {
 	const uint32_t tail = tail_.load(std::memory_order_acquire);
 	uint32_t head = head_.load(std::memory_order_relaxed);
-	for (size_t i = 0; i < frames && head - tail < ROOM; i++, head++)
-		ring_[head % ROOM] = { stereo[2 * i], stereo[2 * i + 1] };
+	for (size_t i = 0; i < frames && head - tail < ROOM; i++) {
+		sum_[0] += stereo[2 * i];
+		sum_[1] += stereo[2 * i + 1];
+		if (++held_ < together_)
+			continue;
+		const auto count = static_cast<int32_t>(held_);
+		ring_[head++ % ROOM] = { static_cast<int16_t>(sum_[0] / count), static_cast<int16_t>(sum_[1] / count) };
+		sum_[0] = sum_[1] = 0;
+		held_ = 0;
+	}
 	head_.store(head, std::memory_order_release);
 }
 
