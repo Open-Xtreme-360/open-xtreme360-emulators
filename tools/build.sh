@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
 # Builds the console's .xex files into build-xbox/, in a container. The first run also builds xsdk's compiler.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
 # Builds the plug-in as it's published, into dist/: its programs, their licenses and plugin.json, which lists them.
 set -euo pipefail
 cd "$(dirname "$0")/.."

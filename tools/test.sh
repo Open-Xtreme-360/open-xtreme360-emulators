@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
 # Builds the cores and the player for this PC and runs the tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
