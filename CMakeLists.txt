@@ -1,6 +1,6 @@
 # On a PC this builds the tests; with xsdk's toolchain file, as tools/build.sh does, the console's .xex files.
 cmake_minimum_required(VERSION 3.25)
-project(xtreme360-emulators VERSION 0.1.0 LANGUAGES C CXX ASM)
+project(xtreme360-emulators VERSION 0.1.1 LANGUAGES C CXX ASM)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
