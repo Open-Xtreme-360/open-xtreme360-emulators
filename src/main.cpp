@@ -39,6 +39,11 @@ constexpr uint32_t STALL_MS = 5000;
 constexpr float REFRESH = 60;
 // Frames of the game for each of the screen's as RT is held.
 constexpr int FAST = 4;
+#ifdef PLAYER_HEAVY
+constexpr uint32_t BUFFERS = 3; // a long frame now and then isn't seen
+#else
+constexpr uint32_t BUFFERS = 2;
+#endif
 #ifdef PLAYER_DUALSHOCK
 constexpr bool DUALSHOCK = true; // the sticks and triggers are the game's
 #else
@@ -263,7 +268,7 @@ private:
 	uint16_t held_ = 0;
 	float owed_ = 0; // the game's frames still to run, when it isn't near 60 a second
 	uint32_t failed_saves_ = 0;
-	uint32_t frames_ = 0, slow_ = 0;
+	uint32_t frames_ = 0, slow_ = 0, not_ours_ = 0;
 	float worst_ = 0, total_ = 0;
 };
 
@@ -397,7 +402,7 @@ void Player::report() const
 	xsdk_present_stats(&shown);
 	xsdk_log_write("player: %u frames, %.2f ms each, %.2f the longest, %u over 16 ms, %u late on the screen, %u gaps in the sound",
 		static_cast<unsigned>(frames_), static_cast<double>(frames_ ? total_ / static_cast<float>(frames_) : 0), static_cast<double>(worst_),
-		static_cast<unsigned>(slow_), static_cast<unsigned>(shown.missed), static_cast<unsigned>(speaker_.ring.gaps()));
+		static_cast<unsigned>(slow_), static_cast<unsigned>(shown.missed - not_ours_), static_cast<unsigned>(speaker_.ring.gaps()));
 }
 
 #ifdef PLAYER_DEV
@@ -453,12 +458,12 @@ void Player::shoot(const char *name, uint32_t address) const
 
 void Player::run()
 {
-	if (!NT_SUCCESS(xsdk_present_open(XSDK_DISPLAY_1080P, 2, 1, &width_, &height_)) || !screen_.open())
+	if (!NT_SUCCESS(xsdk_present_open(XSDK_DISPLAY_1080P, BUFFERS, 1, &width_, &height_)) || !screen_.open())
 		return;
 	const std::string saves = request_.rom.substr(0, request_.rom.find_last_of("/\\") + 1) + "saves";
 	if (!request_.rom.empty())
 		(void)mkdir(saves.c_str(), 0777);
-	core_.emplace(*this, "game:", saves);
+	core_.emplace(*this, "game:/bios", saves);
 	if (request_.rom.empty() || !core_->load(request_.rom)) {
 		xsdk_log_write("player: can't open %s", request_.rom.c_str());
 		menu_.fail();
@@ -519,8 +524,17 @@ void Player::run()
 		frames_++;
 		xsdk_present_end();
 #ifdef PLAYER_DEV
-		if (shot_)
+		// The pictures' own time isn't the player's.
+		static uint32_t before = 0, quiet = 0;
+		XsdkPresentStats shown;
+		xsdk_present_stats(&shown);
+		if (quiet && !--quiet)
+			not_ours_ += shown.missed - before;
+		if (shot_) {
+			before = shown.missed;
+			quiet = 8;
 			shoot(std::exchange(shot_, nullptr), address);
+		}
 #endif
 	}
 	still();

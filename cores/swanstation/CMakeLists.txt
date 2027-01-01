@@ -23,8 +23,5 @@ add_subdirectory(${SWAN}/src/core core EXCLUDE_FROM_ALL)
 set(sources ${SWAN}/src/libretro/libretro_audio_stream.cpp ${SWAN}/src/libretro/libretro_game_settings.cpp
 	${SWAN}/src/libretro/libretro_host_display.cpp ${SWAN}/src/libretro/libretro_host_interface.cpp
 	${SWAN}/src/libretro/libretro_settings_interface.cpp)
-if(XSDK)
-	list(APPEND sources ${SWAN}/src/xenon/jit_pool.S)
-endif()
 add_library(swanstation STATIC ${sources})
 target_link_libraries(swanstation PRIVATE core common libretro-common $<$<NOT:$<BOOL:${XSDK}>>:glad> $<$<NOT:$<BOOL:${XSDK}>>:vulkan-loader>)
