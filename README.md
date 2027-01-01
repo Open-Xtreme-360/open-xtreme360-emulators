@@ -36,3 +36,5 @@ tools/package.sh    # the plug-in, in dist/
 To add a system, add its [libretro](https://docs.libretro.com) core to `CMakeLists.txt` and to `plugin.json`.
 
 Only open source cores. The player is MIT; each program is under its core's license ([details](THIRD_PARTY_NOTICES.md)).
+
+Not affiliated with Microsoft; Xbox is its trademark. / Sem vínculo com a Microsoft; Xbox é marca dela.
