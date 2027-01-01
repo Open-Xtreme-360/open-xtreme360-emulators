@@ -14,3 +14,7 @@
 	path = third_party/gambatte-libretro
 	url = https://github.com/libretro/gambatte-libretro.git
 	ignore = dirty
+[submodule "third_party/mgba"]
+	path = third_party/mgba
+	url = https://github.com/libretro/mgba.git
+	ignore = dirty

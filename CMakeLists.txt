@@ -49,7 +49,40 @@ target_compile_definitions(gambatte PRIVATE HAVE_STDINT_H HAVE_INTTYPES_H __LIBR
 target_compile_features(gambatte PRIVATE cxx_std_11)
 set_target_properties(fceumm gambatte PROPERTIES C_STANDARD 99 CXX_STANDARD 14 CXX_STANDARD_REQUIRED OFF)
 
-foreach(core fceumm gambatte)
+set(MGBA third_party/mgba/src)
+set(mgba_sources ${MGBA}/platform/libretro/libretro.c ${MGBA}/platform/libretro/libretro-audio.c ${MGBA}/platform/libretro/libretro-vfs.c
+	${MGBA}/third-party/inih/ini.c)
+foreach(name core/bitmap-cache core/cache-set core/cheats core/config core/core core/directories core/interface core/lockstep core/log
+		core/map-cache core/serialize core/sync core/thread core/tile-cache core/timing
+		util/audio-buffer util/circle-buffer util/configuration util/convolve util/crc32 util/elf-read util/formatting util/gbk-table
+		util/geometry util/gui util/hash util/image util/image/export util/image/font util/image/png-io util/md5 util/memory util/patch util/patch-fast
+		util/patch-ips util/patch-ups util/ring-fifo util/sfo util/sha1 util/string util/table util/text-codec util/vector util/vfs
+		util/vfs/vfs-mem util/vfs/vfs-fifo util/vfs/vfs-file util/vfs/vfs-dirent)
+	if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${MGBA}/${name}.c)
+		list(APPEND mgba_sources ${MGBA}/${name}.c)
+	endif()
+endforeach()
+file(GLOB mgba_arm ${MGBA}/arm/*.c ${MGBA}/gba/*.c ${MGBA}/gba/cart/*.c ${MGBA}/gba/cheats/*.c ${MGBA}/gba/renderers/*.c ${MGBA}/gba/sio/gbp.c
+	${MGBA}/sm83/*.c ${MGBA}/gb/*.c ${MGBA}/gb/mbc/*.c ${MGBA}/gb/renderers/*.c)
+list(FILTER mgba_arm EXCLUDE REGEX "/(debugger|renderers/gl\\.c)")
+set(projectName mGBA)
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/mgba_version.c CONTENT "#include <mgba/core/version.h>
+const char* const gitCommit = \"\";
+const char* const gitCommitShort = \"\";
+const char* const gitBranch = \"\";
+const int gitRevision = 0;
+const char* const binaryName = \"mgba\";
+const char* const projectName = \"mGBA\";
+const char* const projectVersion = \"libretro\";
+")
+add_library(mgba STATIC ${mgba_sources} ${mgba_arm} ${CMAKE_CURRENT_BINARY_DIR}/mgba_version.c)
+target_include_directories(mgba PRIVATE ${MGBA} ${MGBA}/../include PUBLIC ${MGBA}/platform/libretro)
+target_compile_definitions(mgba PRIVATE __LIBRETRO__ MINIMAL_CORE=2 M_CORE_GBA M_CORE_GB ENABLE_VFS ENABLE_VFS_FILE ENABLE_DIRECTORIES DISABLE_THREADING
+	COLOR_16_BIT COLOR_5_6_5 HAVE_STRDUP HAVE_STRNDUP HAVE_LOCALE HAVE_LOCALTIME_R M_PI=3.14159265358979323846
+	"$<$<BOOL:${XSDK}>:PATH_MAX=1024;HAVE_STRTOF_L;_GNU_SOURCE>")
+set_target_properties(mgba PROPERTIES C_STANDARD 11)
+
+foreach(core fceumm gambatte mgba)
 	# Theirs to mind, not ours.
 	target_compile_options(${core} PRIVATE -w -O2)
 	add_library(player_${core} STATIC src/core.cpp src/request.cpp src/saves.cpp src/sound.cpp)
@@ -60,13 +93,14 @@ endforeach()
 
 if(NOT XSDK)
 	enable_testing()
-	foreach(core fceumm gambatte)
+	foreach(core fceumm gambatte mgba)
 		add_executable(test_${core} tests/test_player.cpp)
 		target_link_libraries(test_${core} PRIVATE player_${core})
 		target_compile_options(test_${core} PRIVATE ${warnings})
 	endforeach()
 	add_test(NAME nes COMMAND test_fceumm ${CMAKE_BINARY_DIR}/nes)
 	add_test(NAME gameboy COMMAND test_gambatte ${CMAKE_BINARY_DIR}/gb)
+	add_test(NAME gba COMMAND test_mgba ${CMAKE_BINARY_DIR}/gba)
 	return()
 endif()
 
@@ -93,3 +127,4 @@ function(add_player name core title_id title)
 endfunction()
 add_player(nes fceumm 0x58334E45 "Xtreme360 NES")
 add_player(gameboy gambatte 0x58334742 "Xtreme360 Game Boy")
+add_player(gba mgba 0x58334741 "Xtreme360 GBA")

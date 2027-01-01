@@ -125,8 +125,11 @@ void Battery::save(bool changing_too)
 {
 	Part &ram = parts_[0];
 	const Core::Memory memory = Core::memory(ram.kind);
-	if (!memory.size || memory.size != ram.written.size())
+	if (!memory.size)
 		return;
+	// Some cores only learn how much there is as the game first uses it.
+	if (memory.size != ram.written.size())
+		ram.written.resize(memory.size, 0xFF);
 	if (!memcmp(memory.bytes, ram.written.data(), memory.size)) {
 		seen_.clear();
 	} else if (changing_too || (seen_.size() == memory.size && !memcmp(memory.bytes, seen_.data(), memory.size))) {

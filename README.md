@@ -1,8 +1,8 @@
 # Xtreme360 Emulators
 
-A plug-in that plays NES and Game Boy games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
+A plug-in that plays NES, Game Boy and GBA games in [Xtreme360](https://github.com/msntsroot/xtreme360), in Full HD.
 
-*Um plug-in que roda jogos de NES e Game Boy no Xtreme360, em Full HD.*
+*Um plug-in que roda jogos de NES, Game Boy e GBA no Xtreme360, em Full HD.*
 
 | | |
 |---|---|
@@ -15,6 +15,7 @@ A plug-in that plays NES and Game Boy games in [Xtreme360](https://github.com/ms
 |---|---|---|
 | NES | `.nes` `.unf` `.unif` | FCEUmm |
 | Game Boy, Game Boy Color | `.gb` `.gbc` `.dmg` | Gambatte |
+| Game Boy Advance | `.gba` | mGBA |
 
 No games are included, and we don't help to find them.
 

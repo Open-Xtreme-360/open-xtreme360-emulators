@@ -87,9 +87,11 @@ public:
 };
 
 // A cartridge with a battery that counts in its memory at every turn of its loop while A is up.
-static std::vector<uint8_t> make_game(bool nes)
+enum Kind { Nes, GameBoy, Advance };
+
+static std::vector<uint8_t> make_game(Kind kind)
 {
-	if (nes) {
+	if (kind == Nes) {
 		std::vector<uint8_t> rom(16 + 0x4000 + 0x2000);
 		memcpy(rom.data(), "NES\x1a\x01\x01\x02", 7); // mapper 0, battery
 		const uint8_t code[] = {
@@ -102,6 +104,25 @@ static std::vector<uint8_t> make_game(bool nes)
 		memcpy(&rom[16], code, sizeof code);
 		for (const size_t vector : { 0x3FFA, 0x3FFC, 0x3FFE })
 			rom[16 + vector + 1] = 0xC0;
+		return rom;
+	}
+	if (kind == Advance) {
+		std::vector<uint8_t> rom(0x8000);
+		const uint32_t code[] = {
+			0xE3A00404, 0xE3A0140E, 0xE2803E13, // the registers, the battery's memory and the buttons
+			0xE3A04405, 0xE3A0501F, 0xE1C450B0, 0xE3A05000, 0xE1C050B0, // the background's color: red, and show it
+			0xE1D350B0, 0xE3150001, 0x0AFFFFFC, // while A is down, only that
+			0xE5D16000, 0xE2866001, 0xE5C16000, 0xEAFFFFF8, // count at $0E000000
+		};
+		const auto write = [&](size_t at, uint32_t word) {
+			for (int i = 0; i < 4; i++)
+				rom[at + i] = static_cast<uint8_t>(word >> 8 * i);
+		};
+		write(0, 0xEA00002E);
+		rom[0xB2] = 0x96;
+		for (size_t i = 0; i < std::size(code); i++)
+			write(0xC0 + i * 4, code[i]);
+		memcpy(&rom[0x200], "SRAM_V113", 9);
 		return rom;
 	}
 	std::vector<uint8_t> rom(0x8000);
@@ -129,9 +150,10 @@ static void test_core(const std::string &folder)
 	fs::create_directories(folder);
 	retro_system_info about = {};
 	retro_get_system_info(&about);
-	const bool nes = strstr(about.valid_extensions, "nes");
-	const std::string rom = folder + (nes ? "/count.nes" : "/count.gb");
-	const std::vector<uint8_t> bytes = make_game(nes);
+	const Kind kind = strstr(about.valid_extensions, "nes") ? Nes : strstr(about.valid_extensions, "gba") ? Advance : GameBoy;
+	const char *const extension = kind == Nes ? ".nes" : kind == Advance ? ".gba" : ".gb";
+	const std::string rom = folder + "/count" + extension;
+	const std::vector<uint8_t> bytes = make_game(kind);
 	FILE *const file = fopen(rom.c_str(), "wb");
 	CHECK(file && fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size());
 	fclose(file);
@@ -143,10 +165,10 @@ static void test_core(const std::string &folder)
 	{
 		SaveWriter saves;
 		Core core(kept, folder, folder);
-		CHECK(!core.load(folder + "/none" + (nes ? ".nes" : ".gb")));
+		CHECK(!core.load(folder + "/none" + extension));
 		CHECK(core.load(rom));
 		CHECK(core.format() == RETRO_PIXEL_FORMAT_RGB565 && std::abs(core.frame_rate() - 60) < 0.4 && core.sound_rate() > 30000);
-		CHECK(core.aspect() > 1 && core.aspect() < 1.5f);
+		CHECK(core.aspect() > 1 && core.aspect() < 1.51f);
 		Battery battery(rom, saves);
 		battery.load();
 		const auto play = [&](int frames, const Buttons(&buttons)[PORTS]) {
@@ -155,11 +177,11 @@ static void test_core(const std::string &folder)
 				battery.watch();
 			}
 		};
+		play(120, up);
 		const Core::Memory memory = Core::memory(RETRO_MEMORY_SAVE_RAM);
 		CHECK(memory.size >= 0x2000);
-		play(120, up);
-		CHECK(kept.pictures > 100 && kept.size == (nes ? std::pair(256u, 224u) : std::pair(160u, 144u)) && !kept.colors.empty());
-		CHECK(!nes || !kept.colors.contains(0));
+		CHECK(kept.pictures > 100 && kept.size == (kind == Nes ? std::pair(256u, 224u) : kind == Advance ? std::pair(240u, 160u) : std::pair(160u, 144u)) && !kept.colors.empty());
+		CHECK(kind == GameBoy || !kept.colors.contains(0));
 		CHECK(std::abs(static_cast<double>(kept.heard) - 2 * core.sound_rate()) < core.sound_rate() / 10);
 		// It's counting, so its save waits for it to stop.
 		const uint8_t counting = memory.bytes[0];
@@ -177,7 +199,8 @@ static void test_core(const std::string &folder)
 		CHECK(!state.empty());
 		play(7, up);
 		CHECK(memory.bytes[0] != stopped);
-		CHECK(core.restore(state) && memory.bytes[0] == stopped);
+		// This one leaves the battery's memory as it is, so that going back never loses a save.
+		CHECK(core.restore(state) && (kind == Advance) != (memory.bytes[0] == stopped));
 		CHECK(!core.restore({}));
 		play(5, up);
 		battery.flush();

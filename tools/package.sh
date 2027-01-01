@@ -7,11 +7,11 @@ VERSION=$(sed -n 's/^project(xtreme360-emulators VERSION \([0-9.]*\) .*/\1/p' CM
 DEV="${DEV:-OFF}" tools/build.sh
 rm -rf dist
 mkdir dist
-cp build-xbox/{nes,gameboy}.xex dist/
+cp build-xbox/{nes,gameboy,gba}.xex dist/
 {
 	cat THIRD_PARTY_NOTICES.md
 	for license in "Xtreme360 Emulators:LICENSE" "FCEUmm:third_party/libretro-fceumm/Copying" "Gambatte:third_party/gambatte-libretro/COPYING" \
-		"xsdk:third_party/xsdk/LICENSE" "Dear ImGui:third_party/imgui-xenon/LICENSE.txt" "Red Hat fonts:assets/OFL.txt"; do
+		"mGBA:third_party/mgba/LICENSE" 		"xsdk:third_party/xsdk/LICENSE" "Dear ImGui:third_party/imgui-xenon/LICENSE.txt" "Red Hat fonts:assets/OFL.txt"; do
 		printf '\n\n======== %s ========\n\n' "${license%%:*}"
 		cat "${license#*:}"
 	done
