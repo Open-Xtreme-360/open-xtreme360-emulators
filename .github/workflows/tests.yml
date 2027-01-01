@@ -1,0 +1,19 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 $(git config -f .gitmodules --get-regexp path | awk '{ print $2 }' | grep -v xsdk)
+      - run: command -v g++-14 || (sudo apt-get update && sudo apt-get install -y g++-14)
+      - run: tools/test.sh
+        env:
+          CC: gcc-14
+          CXX: g++-14
