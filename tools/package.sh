@@ -29,3 +29,5 @@ about["files"] = [{"name": f.name, "size": f.stat().st_size, "sha256": hashlib.s
 pathlib.Path("dist/plugin.json").write_text(json.dumps(about, ensure_ascii=False, indent="\t") + "\n")
 PY
 cat dist/plugin.json
+# For who downloads them from the page. It isn't one of the plug-in's own, so plugin.json doesn't list it.
+(cd dist && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && cat SHA256SUMS.txt)
