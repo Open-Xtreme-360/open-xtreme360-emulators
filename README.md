@@ -22,6 +22,15 @@ A plug-in that plays NES, SNES, Mega Drive, PS1, Game Boy and GBA games in [Xtre
 
 No games are included, and we don't help to find them.
 
+## Checking a download / Conferir um download
+
+Xtreme360 checks each file by itself. By hand, with the release's files in one folder: / O Xtreme360 já confere cada arquivo. À mão, com
+os arquivos da release em uma pasta:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
 ## Building
 
 On Linux, with Git and Podman:
